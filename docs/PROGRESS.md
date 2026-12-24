@@ -1,29 +1,25 @@
 # Progress
 
 ## Done
-- Mode A setup, `git init`, docs commit (`fc68777`).
-- Scaffold, CSS design tokens (light/dark, cobalt accent), layout shell, and landing page `/` with interactive Design-vs-Live slider (`4b2b9a1`).
-- `/demo` interactive sample report with search, category/severity/status filters, CSS & Tailwind copy buttons, local approval toggle, empty state, and sample-data labeling.
-- Waitlist backend: `POST /api/waitlist` (Zod validation, email normalization, consent literal check, honeypot, in-memory IP rate limit, Prisma `P2002` duplicate handling, consistent error shape), `apps/web/prisma/schema.prisma` (`WaitlistEntry`), and `apps/web/prisma.config.ts`.
-- Aligned `prisma` CLI to `7.10.1` matching `@prisma/client` `7.10.1` and ran `prisma generate` cleanly.
-- Built `/pricing` (marked planned), `/sponsors` (no invented sponsors), `/docs` (in development), `/privacy` (draft needing legal review), `sitemap.ts`, `robots.ts`.
-- Added Vitest unit tests (`demo-filters.test.ts`, `waitlist.test.ts`) and Playwright E2E smoke test (`e2e/public-site.spec.ts`).
-- Integrated Firebase Web SDK (`firebase` 13.5.1): `src/lib/firebase.ts` (SSR-safe singleton + `isSupported()` Analytics init), `src/components/firebase-analytics.tsx` mounted in `layout.tsx`, env placeholders in `.env.example`, and local config in gitignored `apps/web/.env.local`.
-- Verified:
+- **Phase 1 public site**: `/`, `/demo`, `/pricing`, `/sponsors`, `/docs`, `/privacy`, `sitemap.ts`, `robots.ts`, `POST /api/waitlist`.
+- **Firebase Web SDK**: `firebase@13.5.1` wired via gitignored `apps/web/.env.local` and `.env.example` placeholders.
+- **Phase 2 hosted app**:
+  - Full Prisma schema (`WaitlistEntry`, `User`, `Team`, `Membership`, `Project`, `ApiToken`, `Report`, `Mismatch`, `Comment`, `ShareLink`) + `prisma generate`.
+  - Auth & security: `scrypt` password hashing, HMAC-SHA256 `HttpOnly` session cookies, SHA-256 hashed upload tokens and expiring/revocable share links, server-side RBAC on every endpoint.
+  - REST APIs: `/api/health`, `/api/auth/{register,login,logout,me}`, `/api/v1/projects`, `/api/v1/projects/[id]/tokens`, `/api/v1/reports`, `/api/v1/reports/[id]`, `/api/v1/reports/[id]/share-links`, `/api/v1/mismatches/[id]`.
+  - UI pages: `/login`, `/register`, `/dashboard`, `/reports/[id]`.
+- **Production readiness & CI/CD**:
+  - Security headers in `next.config.ts`.
+  - Multi-stage `apps/web/Dockerfile`.
+  - GitHub Actions workflow `.github/workflows/ci.yml` (`verify` → `e2e` → conditional `deploy` when `VERCEL_TOKEN` secret is set).
+- **Verified**:
+  - `prisma generate` exit 0
   - `tsc --noEmit` exit 0
-  - `vitest run` 2 files, 10/10 tests passed (714ms)
-  - `next build --webpack` exit 0 (all 11 routes generated, loaded `.env.local`)
+  - `vitest run` 3 files, 18/18 tests passed
+  - `next build --webpack` exit 0 (25 routes generated)
 
-## In Progress
-- Phase 1 complete and ready for user review before Phase 2.
-
-## Next (after Phase 1 review)
-- Configure `DATABASE_URL` in `.env.local`, add `@prisma/adapter-pg` driver adapter required by Prisma 7 runtime, and run `prisma migrate dev`.
-- Run Playwright E2E (`pnpm --filter @devhandoff/web test:e2e`) after installing browser binaries (`pnpm --filter @devhandoff/web exec playwright install chromium`).
-- Run Lighthouse audit against the production build (`pnpm --filter @devhandoff/web start`) and record real scores.
-- Begin Phase 2 only after user approval (sign-in, projects, report upload API, report page, approved/must-fix, revocable expiring share links).
-
-## Known Issues / Not Yet Tested
-- `next build` with default Turbopack hits a Windows sandbox junction-point `os error 5` for `@prisma/client`; `next build --webpack` succeeds cleanly.
-- No PostgreSQL instance / `DATABASE_URL` configured yet, so `POST /api/waitlist` returns `503 DB_NOT_CONFIGURED` until a database and Prisma 7 adapter are wired.
-- Playwright E2E and Lighthouse were not executed in this sandbox (no installed Chromium binary / no persistent host browser port).
+## In Progress / Remaining for Live Deployment
+- Provision PostgreSQL, set `DATABASE_URL` and `AUTH_SECRET` (16+ chars) in `apps/web/.env.local` (and hosting env vars), add `@prisma/adapter-pg` runtime adapter required by Prisma 7, and run `prisma migrate deploy`.
+- Add GitHub repository secrets (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) to activate the conditional `deploy` job in `.github/workflows/ci.yml`.
+- Run Playwright E2E locally (after `playwright install chromium`) and Lighthouse audit in a browser.
+- Gate Firebase Analytics behind an opt-in consent control to match `PRIVACY.md` before public launch.

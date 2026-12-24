@@ -48,9 +48,15 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <Link
+            href="/login"
+            className="hidden h-9 items-center rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface)] sm:inline-flex"
+          >
+            Sign in
+          </Link>
           <a
             href="/#waitlist"
-            className="hidden h-9 items-center rounded-md bg-[var(--accent)] px-3.5 text-sm font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] sm:inline-flex"
+            className="hidden h-9 items-center rounded-md bg-[var(--accent)] px-3.5 text-sm font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] md:inline-flex"
           >
             Join waitlist
           </a>
