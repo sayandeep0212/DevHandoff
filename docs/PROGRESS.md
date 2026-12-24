@@ -8,10 +8,11 @@
 - Aligned `prisma` CLI to `7.10.1` matching `@prisma/client` `7.10.1` and ran `prisma generate` cleanly.
 - Built `/pricing` (marked planned), `/sponsors` (no invented sponsors), `/docs` (in development), `/privacy` (draft needing legal review), `sitemap.ts`, `robots.ts`.
 - Added Vitest unit tests (`demo-filters.test.ts`, `waitlist.test.ts`) and Playwright E2E smoke test (`e2e/public-site.spec.ts`).
+- Integrated Firebase Web SDK (`firebase` 13.5.1): `src/lib/firebase.ts` (SSR-safe singleton + `isSupported()` Analytics init), `src/components/firebase-analytics.tsx` mounted in `layout.tsx`, env placeholders in `.env.example`, and local config in gitignored `apps/web/.env.local`.
 - Verified:
   - `tsc --noEmit` exit 0
   - `vitest run` 2 files, 10/10 tests passed (714ms)
-  - `next build --webpack` exit 0 (all 11 routes generated)
+  - `next build --webpack` exit 0 (all 11 routes generated, loaded `.env.local`)
 
 ## In Progress
 - Phase 1 complete and ready for user review before Phase 2.
