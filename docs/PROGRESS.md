@@ -1,24 +1,26 @@
 # Progress
 
 ## Done
-- Mode A session setup: reviewed `README.md`, `CLAUDE.md`, `docs/*`, `PRIVACY.md`, `SECURITY.md`, and repo file tree.
-- Created `docs/PROJECT_MAP.md` and `docs/PROGRESS.md`.
-- Updated `CLAUDE.md` with fix/change and token discipline rules.
+- Mode A setup, `git init`, and initial docs commit (`fc68777`).
+- Scaffolded pnpm workspace and `apps/web` (Next.js 16.5.3, React 19.3.1, TypeScript strict, Tailwind CSS 4.3.5, Zod, Prisma, Vitest, Playwright).
+- Built CSS variable design tokens (light/dark themes, cobalt `#2563EB`/`#3B82F6` accent, reduced motion, visible focus).
+- Built layout shell (`SiteHeader`, `SiteFooter`, `ThemeToggle`, skip link, metadata/OG baseline).
+- Built landing page `/` with signature interactive Design-vs-Live comparison slider, clickable mismatch markers, CSS copy button, problem, 4-step flow, features, example report preview, FAQ accordion, and waitlist form UI.
+- Verified with `tsc --noEmit` and `next build` (both exit 0, `/` prerendered statically).
 
 ## In Progress
-- Waiting for user approval on Phase 1 plan before writing app code.
+- Stopped after landing page for user review before continuing to `/demo`.
 
 ## Next
-1. Initialize git repo (if desired) and scaffold `apps/web` (Next.js App Router, TypeScript strict, Tailwind CSS, Zod, Prisma, Vitest, Playwright).
-2. Design tokens (CSS variables, light/dark, single accent), layout shell, header/footer, metadata/SEO basics.
-3. Landing page `/` including signature hero design-vs-live comparison slider with mismatch markers. **Stop for review after this step.**
-4. Interactive `/demo` page (sample report, filters, copy CSS/Tailwind, labeled sample data).
-5. Waitlist backend (`POST /api/waitlist`) and Prisma schema/migration (email, optional role, Zod validation, dedup, rate limit, honeypot, consent).
-6. Remaining public pages: `/pricing`, `/sponsors`, `/docs`, `/privacy`, `sitemap.ts`, `robots.ts`.
-7. Unit + E2E tests (Vitest + Playwright).
-8. Accessibility, responsive (360–1440px), and performance pass (report real Lighthouse results).
+1. `/demo` interactive sample report (filters, copy CSS or Tailwind, labeled sample data).
+2. Waitlist API (`POST /api/waitlist`) + Prisma schema (`WaitlistEntry`, dedup, rate limit, honeypot, consent). Note: align `prisma` CLI version with `@prisma/client` 7.10.1.
+3. Remaining public pages: `/pricing`, `/sponsors`, `/docs`, `/privacy`, `sitemap.ts`, `robots.ts`.
+4. Vitest unit tests + Playwright E2E tests.
+5. Responsive (360–1440px), accessibility, and real Lighthouse pass.
 
 ## Known Issues
-- Directory is not yet a git repository (`git status` fails).
-- `pnpm -v` hit `EPERM` reading `C:\Users\sayan\package.json` inside the sandbox; package install commands should be run with appropriate access when approved.
-- No PostgreSQL connection string / `.env.local` configured yet.
+- `pnpm add -D` finished installing packages but exited 1 due to pnpm v12 build-script approval (`esbuild@0.28.2`) and `prisma` skill approval prompt; run `pnpm approve-builds` before running Vitest if esbuild fails.
+- `@prisma/client` installed at `7.10.1` while `prisma` CLI installed at `8.0.1`; align versions before running Prisma generate/migrate in Step 5.
+- `next/font/google` could not fetch fonts in offline sandbox; replaced with system sans/mono stacks for deterministic builds.
+- `/api/waitlist` is not implemented yet (form shows honest error message on 404).
+- Sub-pages (`/demo`, `/pricing`, `/sponsors`, `/docs`, `/privacy`) are linked in header/footer and will be built next after review.

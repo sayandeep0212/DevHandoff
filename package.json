@@ -1,0 +1,12 @@
+{
+  "name": "devhandoff",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "pnpm --filter @devhandoff/web dev",
+    "build": "pnpm --filter @devhandoff/web build",
+    "lint": "pnpm --filter @devhandoff/web lint",
+    "typecheck": "pnpm --filter @devhandoff/web typecheck",
+    "test": "pnpm --filter @devhandoff/web test"
+  }
+}
