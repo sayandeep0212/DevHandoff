@@ -1,26 +1,28 @@
 # Progress
 
 ## Done
-- Mode A setup, `git init`, and initial docs commit (`fc68777`).
-- Scaffolded pnpm workspace and `apps/web` (Next.js 16.5.3, React 19.3.1, TypeScript strict, Tailwind CSS 4.3.5, Zod, Prisma, Vitest, Playwright).
-- Built CSS variable design tokens (light/dark themes, cobalt `#2563EB`/`#3B82F6` accent, reduced motion, visible focus).
-- Built layout shell (`SiteHeader`, `SiteFooter`, `ThemeToggle`, skip link, metadata/OG baseline).
-- Built landing page `/` with signature interactive Design-vs-Live comparison slider, clickable mismatch markers, CSS copy button, problem, 4-step flow, features, example report preview, FAQ accordion, and waitlist form UI.
-- Verified with `tsc --noEmit` and `next build` (both exit 0, `/` prerendered statically).
+- Mode A setup, `git init`, docs commit (`fc68777`).
+- Scaffold, CSS design tokens (light/dark, cobalt accent), layout shell, and landing page `/` with interactive Design-vs-Live slider (`4b2b9a1`).
+- `/demo` interactive sample report with search, category/severity/status filters, CSS & Tailwind copy buttons, local approval toggle, empty state, and sample-data labeling.
+- Waitlist backend: `POST /api/waitlist` (Zod validation, email normalization, consent literal check, honeypot, in-memory IP rate limit, Prisma `P2002` duplicate handling, consistent error shape), `apps/web/prisma/schema.prisma` (`WaitlistEntry`), and `apps/web/prisma.config.ts`.
+- Aligned `prisma` CLI to `7.10.1` matching `@prisma/client` `7.10.1` and ran `prisma generate` cleanly.
+- Built `/pricing` (marked planned), `/sponsors` (no invented sponsors), `/docs` (in development), `/privacy` (draft needing legal review), `sitemap.ts`, `robots.ts`.
+- Added Vitest unit tests (`demo-filters.test.ts`, `waitlist.test.ts`) and Playwright E2E smoke test (`e2e/public-site.spec.ts`).
+- Verified:
+  - `tsc --noEmit` exit 0
+  - `vitest run` 2 files, 10/10 tests passed (714ms)
+  - `next build --webpack` exit 0 (all 11 routes generated)
 
 ## In Progress
-- Stopped after landing page for user review before continuing to `/demo`.
+- Phase 1 complete and ready for user review before Phase 2.
 
-## Next
-1. `/demo` interactive sample report (filters, copy CSS or Tailwind, labeled sample data).
-2. Waitlist API (`POST /api/waitlist`) + Prisma schema (`WaitlistEntry`, dedup, rate limit, honeypot, consent). Note: align `prisma` CLI version with `@prisma/client` 7.10.1.
-3. Remaining public pages: `/pricing`, `/sponsors`, `/docs`, `/privacy`, `sitemap.ts`, `robots.ts`.
-4. Vitest unit tests + Playwright E2E tests.
-5. Responsive (360–1440px), accessibility, and real Lighthouse pass.
+## Next (after Phase 1 review)
+- Configure `DATABASE_URL` in `.env.local`, add `@prisma/adapter-pg` driver adapter required by Prisma 7 runtime, and run `prisma migrate dev`.
+- Run Playwright E2E (`pnpm --filter @devhandoff/web test:e2e`) after installing browser binaries (`pnpm --filter @devhandoff/web exec playwright install chromium`).
+- Run Lighthouse audit against the production build (`pnpm --filter @devhandoff/web start`) and record real scores.
+- Begin Phase 2 only after user approval (sign-in, projects, report upload API, report page, approved/must-fix, revocable expiring share links).
 
-## Known Issues
-- `pnpm add -D` finished installing packages but exited 1 due to pnpm v12 build-script approval (`esbuild@0.28.2`) and `prisma` skill approval prompt; run `pnpm approve-builds` before running Vitest if esbuild fails.
-- `@prisma/client` installed at `7.10.1` while `prisma` CLI installed at `8.0.1`; align versions before running Prisma generate/migrate in Step 5.
-- `next/font/google` could not fetch fonts in offline sandbox; replaced with system sans/mono stacks for deterministic builds.
-- `/api/waitlist` is not implemented yet (form shows honest error message on 404).
-- Sub-pages (`/demo`, `/pricing`, `/sponsors`, `/docs`, `/privacy`) are linked in header/footer and will be built next after review.
+## Known Issues / Not Yet Tested
+- `next build` with default Turbopack hits a Windows sandbox junction-point `os error 5` for `@prisma/client`; `next build --webpack` succeeds cleanly.
+- No PostgreSQL instance / `DATABASE_URL` configured yet, so `POST /api/waitlist` returns `503 DB_NOT_CONFIGURED` until a database and Prisma 7 adapter are wired.
+- Playwright E2E and Lighthouse were not executed in this sandbox (no installed Chromium binary / no persistent host browser port).
