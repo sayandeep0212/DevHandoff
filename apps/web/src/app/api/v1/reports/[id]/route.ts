@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getPrisma } from "@/lib/db";
+import { COLLECTIONS, getDb } from "@/lib/firestore-admin";
+import type { MismatchDoc, ReportDoc, ShareLinkDoc } from "@/lib/firestore-types";
 import { hashToken } from "@/lib/crypto";
 import { jsonError } from "@/lib/http";
 
@@ -8,69 +9,81 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const prisma = getPrisma();
-  if (!prisma) {
-    return jsonError("DB_NOT_CONFIGURED", "Database is not configured.", 503);
+  const db = getDb();
+  if (!db) {
+    return jsonError("DB_NOT_CONFIGURED", "Firestore server credentials are not configured.", 503);
   }
 
   const { id } = await context.params;
   const shareParam = new URL(request.url).searchParams.get("share")?.trim();
 
-  const report = await prisma.report.findUnique({
-    where: { id },
-    include: {
-      project: { select: { id: true, name: true, slug: true, teamId: true } },
-      mismatches: {
-        orderBy: { createdAt: "asc" },
-        include: {
-          decidedBy: { select: { id: true, name: true, email: true } },
-        },
-      },
-      shareLinks: {
-        where: { revokedAt: null },
-        orderBy: { createdAt: "desc" },
-        select: { id: true, expiresAt: true, createdAt: true },
-      },
-    },
-  });
-
-  if (!report) {
+  const reportSnap = await db.collection(COLLECTIONS.reports).doc(id).get();
+  if (!reportSnap.exists) {
     return jsonError("NOT_FOUND", "Report not found.", 404);
   }
+  const report = reportSnap.data() as ReportDoc;
 
   const user = await getCurrentUser();
-  const membership = user?.memberships.find((m) => m.teamId === report.project.teamId);
+  const membership = user?.memberships.find((m) => m.teamId === report.teamId);
 
-  if (membership) {
-    return NextResponse.json(
-      { report, access: { mode: "member", role: membership.role } },
-      { status: 200 }
-    );
-  }
+  let authorized = Boolean(membership);
+  let mode: "member" | "share-link" = "member";
+  let role = membership?.role ?? "VIEWER";
 
-  if (shareParam) {
-    const shareLink = await prisma.shareLink.findUnique({
-      where: { tokenHash: hashToken(shareParam) },
-      select: { reportId: true, expiresAt: true, revokedAt: true },
-    });
-
-    if (
-      shareLink &&
-      shareLink.reportId === report.id &&
-      !shareLink.revokedAt &&
-      shareLink.expiresAt.getTime() > Date.now()
-    ) {
-      const { shareLinks: _hidden, ...publicReport } = report;
-      return NextResponse.json(
-        { report: publicReport, access: { mode: "share-link", role: "VIEWER" } },
-        { status: 200 }
-      );
+  if (!authorized && shareParam) {
+    const linkSnap = await db
+      .collection(COLLECTIONS.shareLinks)
+      .doc(hashToken(shareParam))
+      .get();
+    if (linkSnap.exists) {
+      const link = linkSnap.data() as ShareLinkDoc;
+      if (
+        link.reportId === report.id &&
+        !link.revokedAt &&
+        new Date(link.expiresAt).getTime() > Date.now()
+      ) {
+        authorized = true;
+        mode = "share-link";
+        role = "VIEWER";
+      }
     }
-
-    return jsonError("INVALID_SHARE_LINK", "Share link is invalid, expired, or revoked.", 403);
+    if (!authorized) {
+      return jsonError("INVALID_SHARE_LINK", "Share link is invalid, expired, or revoked.", 403);
+    }
   }
 
-  return jsonError("UNAUTHORIZED", "Sign in or provide a valid share link.", 401);
+  if (!authorized) {
+    return jsonError("UNAUTHORIZED", "Sign in or provide a valid share link.", 401);
+  }
+
+  const mismatchesSnap = await db
+    .collection(COLLECTIONS.mismatches)
+    .where("reportId", "==", id)
+    .get();
+  const mismatches = mismatchesSnap.docs
+    .map((d) => d.data() as MismatchDoc)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+  let shareLinks: Array<{ id: string; expiresAt: string; createdAt: string }> = [];
+  if (mode === "member") {
+    const linksSnap = await db
+      .collection(COLLECTIONS.shareLinks)
+      .where("reportId", "==", id)
+      .get();
+    shareLinks = linksSnap.docs
+      .map((d) => d.data() as ShareLinkDoc)
+      .filter((l) => !l.revokedAt)
+      .map((l) => ({ id: l.id, expiresAt: l.expiresAt, createdAt: l.createdAt }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  return NextResponse.json(
+    {
+      report: { ...report, mismatches, ...(mode === "member" ? { shareLinks } : {}) },
+      access: { mode, role },
+    },
+    { status: 200 }
+  );
 }
 
 export async function DELETE(
@@ -81,26 +94,34 @@ export async function DELETE(
   if (!user) {
     return jsonError("UNAUTHORIZED", "Authentication required.", 401);
   }
-  const prisma = getPrisma();
-  if (!prisma) {
-    return jsonError("DB_NOT_CONFIGURED", "Database is not configured.", 503);
+  const db = getDb();
+  if (!db) {
+    return jsonError("DB_NOT_CONFIGURED", "Firestore server credentials are not configured.", 503);
   }
 
   const { id } = await context.params;
-  const report = await prisma.report.findUnique({
-    where: { id },
-    select: { id: true, project: { select: { teamId: true } } },
-  });
-
-  if (!report) {
+  const reportRef = db.collection(COLLECTIONS.reports).doc(id);
+  const reportSnap = await reportRef.get();
+  if (!reportSnap.exists) {
     return jsonError("NOT_FOUND", "Report not found.", 404);
   }
+  const report = reportSnap.data() as ReportDoc;
 
-  const membership = user.memberships.find((m) => m.teamId === report.project.teamId);
+  const membership = user.memberships.find((m) => m.teamId === report.teamId);
   if (!membership || membership.role !== "ADMIN") {
     return jsonError("FORBIDDEN", "Only team admins can delete reports.", 403);
   }
 
-  await prisma.report.delete({ where: { id } });
+  const [mismatchesSnap, linksSnap] = await Promise.all([
+    db.collection(COLLECTIONS.mismatches).where("reportId", "==", id).get(),
+    db.collection(COLLECTIONS.shareLinks).where("reportId", "==", id).get(),
+  ]);
+
+  const batch = db.batch();
+  mismatchesSnap.docs.forEach((d) => batch.delete(d.ref));
+  linksSnap.docs.forEach((d) => batch.delete(d.ref));
+  batch.delete(reportRef);
+  await batch.commit();
+
   return NextResponse.json({ status: "deleted" }, { status: 200 });
 }

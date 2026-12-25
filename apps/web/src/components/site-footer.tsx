@@ -23,7 +23,7 @@ export function SiteFooter() {
             <span>DevHandoff</span>
           </div>
           <p className="max-w-md text-xs text-[var(--text-muted)]">
-            Working name. Open-source core, Figma plugin, extension, and CLI are in planning. No live customer data is shown on this site.
+            Free to use with no charges. Backed by Firebase Cloud Firestore for hosted workspaces, reports, and waitlist signups.
           </p>
         </div>
 

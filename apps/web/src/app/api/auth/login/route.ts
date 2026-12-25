@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { getPrisma } from "@/lib/db";
+import { COLLECTIONS, getDb } from "@/lib/firestore-admin";
+import type { UserDoc } from "@/lib/firestore-types";
 import { loginSchema } from "@/lib/api-schemas";
-import { signSessionToken, verifyPassword } from "@/lib/crypto";
+import { hashToken, signSessionToken, verifyPassword } from "@/lib/crypto";
 import { getSessionCookieOptions, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { jsonError } from "@/lib/http";
 
 export async function POST(request: Request) {
-  const prisma = getPrisma();
-  if (!prisma) {
-    return jsonError("DB_NOT_CONFIGURED", "Database is not configured.", 503);
+  const db = getDb();
+  if (!db) {
+    return jsonError("DB_NOT_CONFIGURED", "Firestore server credentials are not configured.", 503);
   }
 
   let body: unknown;
@@ -23,12 +24,20 @@ export async function POST(request: Request) {
     return jsonError("VALIDATION_ERROR", "Email and password are required.", 400);
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email: parsed.data.email },
-    select: { id: true, email: true, name: true, passwordHash: true },
-  });
+  const emailRef = db.collection(COLLECTIONS.userEmails).doc(hashToken(parsed.data.email));
+  const emailSnap = await emailRef.get();
+  if (!emailSnap.exists) {
+    return jsonError("INVALID_CREDENTIALS", "Invalid email or password.", 401);
+  }
 
-  if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
+  const userId = (emailSnap.data() as { userId: string }).userId;
+  const userSnap = await db.collection(COLLECTIONS.users).doc(userId).get();
+  if (!userSnap.exists) {
+    return jsonError("INVALID_CREDENTIALS", "Invalid email or password.", 401);
+  }
+
+  const user = userSnap.data() as UserDoc;
+  if (!verifyPassword(parsed.data.password, user.passwordHash)) {
     return jsonError("INVALID_CREDENTIALS", "Invalid email or password.", 401);
   }
 

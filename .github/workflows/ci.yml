@@ -37,9 +37,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma client
-        run: pnpm --filter @devhandoff/web exec prisma generate
-
       - name: Type check
         run: pnpm --filter @devhandoff/web typecheck
 
@@ -79,9 +76,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Generate Prisma client
-        run: pnpm --filter @devhandoff/web exec prisma generate
 
       - name: Download build output
         uses: actions/download-artifact@v4

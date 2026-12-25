@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getPrisma } from "@/lib/db";
+import { COLLECTIONS, getDb } from "@/lib/firestore-admin";
+import type { MismatchDoc } from "@/lib/firestore-types";
 import { patchMismatchSchema } from "@/lib/api-schemas";
 import { jsonError } from "@/lib/http";
 
@@ -12,27 +13,20 @@ export async function PATCH(
   if (!user) {
     return jsonError("UNAUTHORIZED", "Authentication required.", 401);
   }
-  const prisma = getPrisma();
-  if (!prisma) {
-    return jsonError("DB_NOT_CONFIGURED", "Database is not configured.", 503);
+  const db = getDb();
+  if (!db) {
+    return jsonError("DB_NOT_CONFIGURED", "Firestore server credentials are not configured.", 503);
   }
 
   const { id } = await context.params;
-  const mismatch = await prisma.mismatch.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      report: { select: { project: { select: { teamId: true } } } },
-    },
-  });
-
-  if (!mismatch) {
+  const mismatchRef = db.collection(COLLECTIONS.mismatches).doc(id);
+  const mismatchSnap = await mismatchRef.get();
+  if (!mismatchSnap.exists) {
     return jsonError("NOT_FOUND", "Mismatch not found.", 404);
   }
+  const mismatch = mismatchSnap.data() as MismatchDoc;
 
-  const membership = user.memberships.find(
-    (m) => m.teamId === mismatch.report.project.teamId
-  );
+  const membership = user.memberships.find((m) => m.teamId === mismatch.teamId);
   if (!membership || membership.role === "MEMBER") {
     return jsonError(
       "FORBIDDEN",
@@ -57,22 +51,24 @@ export async function PATCH(
     );
   }
 
-  const updated = await prisma.mismatch.update({
-    where: { id },
-    data: {
-      status: parsed.data.status,
-      reason: parsed.data.reason ?? null,
-      decidedById: user.id,
-      decidedAt: new Date(),
-    },
-    select: {
-      id: true,
-      status: true,
-      reason: true,
-      decidedAt: true,
-      decidedBy: { select: { id: true, name: true, email: true } },
-    },
+  const decidedAt = new Date().toISOString();
+  await mismatchRef.update({
+    status: parsed.data.status,
+    reason: parsed.data.reason ?? null,
+    decidedById: user.id,
+    decidedAt,
   });
 
-  return NextResponse.json({ mismatch: updated }, { status: 200 });
+  return NextResponse.json(
+    {
+      mismatch: {
+        id,
+        status: parsed.data.status,
+        reason: parsed.data.reason ?? null,
+        decidedAt,
+        decidedBy: { id: user.id, name: user.name, email: user.email },
+      },
+    },
+    { status: 200 }
+  );
 }

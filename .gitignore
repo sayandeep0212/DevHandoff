@@ -3,4 +3,8 @@ dist/
 .next/
 .env
 .env.local
+.env*.local
+*.pem
+*service-account*.json
+*firebase-adminsdk*.json
 coverage/

@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// =============================================================================
+// DevHandoff — Cloud Firestore Security Rules (Project: devhandoff-96996)
+// =============================================================================
+// Architecture:
+//   All Firestore reads and writes are performed strictly server-side from
+//   Next.js App Router API routes and Server Components via the Firebase Admin
+//   SDK (`firebase-admin`), which bypasses these Security Rules. No browser
+//   client uses the Firebase Client Firestore SDK to access collections.
+//
+// Security Rationale (Default Deny):
+//   Every direct client read and write is denied so no unauthenticated or
+//   authenticated client can bypass server-side enforcement of:
+//     - Session cookies and HMAC signature verification
+//     - Team RBAC roles (ADMIN, DESIGNER, MEMBER)
+//     - Rate limiting and waitlist honeypot checks
+//     - SHA-256 hashed API token verification
+//     - Expiring and revocable share-link checks
+//     - Schema validation and PII isolation
+//
+// Server-Managed Collections (accessed exclusively via firebase-admin):
+//   - waitlist_entries  : Waitlist submissions (PII, honeypot/rate-limited)
+//   - users             : User accounts and credentials metadata (PII)
+//   - user_emails       : Hashed email lookup index for uniqueness/auth
+//   - teams             : Team workspaces
+//   - memberships       : User-to-team mappings and RBAC roles
+//   - projects          : Design-handoff projects scoped to teams
+//   - api_tokens        : SHA-256 hashed project API tokens
+//   - reports           : Submitted design-vs-code comparison reports
+//   - mismatches        : Individual mismatch findings belonging to reports
+//   - comments          : Review comments on reports/mismatches
+//   - share_links       : Expiring and revocable report share tokens
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny all direct client access across every collection and subcollection.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

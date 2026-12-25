@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Code2,
   EyeOff,
-  FileJson,
   GitPullRequest,
   Lock,
   ScanEye,
@@ -15,7 +14,6 @@ import {
 import { HeroComparisonSlider } from "@/components/hero-comparison-slider";
 import { FaqAccordion } from "@/components/faq-accordion";
 import { WaitlistSection } from "@/components/waitlist-section";
-import { SAMPLE_MISMATCHES, SAMPLE_REPORT_META, SCORE_WEIGHTS } from "@/lib/sample-report";
 
 const STEPS = [
   {
@@ -57,8 +55,8 @@ const FEATURES = [
   },
   {
     icon: Code2,
-    title: "Copy CSS or Tailwind",
-    desc: "Each mismatch includes a ready-to-paste fix for both plain CSS and Tailwind classes.",
+    title: "Copy CSS fixes",
+    desc: "Every mismatch in the inspector generates a ready-to-paste CSS declaration with its token comment.",
   },
   {
     icon: SlidersHorizontal,
@@ -68,7 +66,7 @@ const FEATURES = [
   {
     icon: Lock,
     title: "Local-first privacy",
-    desc: "Comparisons run on your machine or CI runner. Uploading reports is strictly opt-in.",
+    desc: "Comparisons run on your machine or CI runner. Uploading reports to Firestore is strictly opt-in.",
   },
   {
     icon: CheckCircle2,
@@ -77,6 +75,24 @@ const FEATURES = [
   },
 ];
 
+const REPORT_SCHEMA_EXAMPLE = `{
+  "frame": "<frame name>",
+  "viewport": "1440x900",
+  "theme": "light",
+  "coverage": 100,
+  "score": 100,
+  "mismatches": [
+    {
+      "node": "<element name>",
+      "property": "background-color",
+      "expected": "<design value>",
+      "actual": "<live value>",
+      "token": "<optional token>",
+      "severity": "MUST_FIX"
+    }
+  ]
+}`;
+
 export default function HomePage() {
   return (
     <>
@@ -84,9 +100,8 @@ export default function HomePage() {
       <section className="border-b border-[var(--border)] bg-[var(--bg)]">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:gap-12 lg:py-20">
           <div className="space-y-6 lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-xs text-[var(--text-muted)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-              Design-to-code drift checks · in planning
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--pass)]/40 bg-[var(--pass-soft)] px-3 py-1 font-mono text-xs text-[var(--pass)]">
+              Free for everyone · no charges
             </div>
 
             <h1 className="text-4xl font-semibold tracking-tight text-[var(--text)] sm:text-5xl lg:leading-[1.08]">
@@ -102,25 +117,15 @@ export default function HomePage() {
                 href="/demo"
                 className="inline-flex h-11 items-center gap-2 rounded-md bg-[var(--accent)] px-5 text-sm font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)]"
               >
-                Explore sample report
+                Open report inspector
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <a
-                href="#waitlist"
+              <Link
+                href="/register"
                 className="inline-flex h-11 items-center rounded-md border border-[var(--border-strong)] bg-[var(--bg)] px-5 text-sm font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface)]"
               >
-                Join waitlist
-              </a>
-            </div>
-
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 font-mono text-xs text-[var(--text-muted)]">
-              <span className="text-[var(--accent-text)]">$</span>{" "}
-              <span className="text-[var(--text)]">
-                npx devhandoff check --url http://localhost:3000/pricing --design .devhandoff/pricing.design.json
-              </span>
-              <span className="ml-2 inline-block rounded border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 text-[10px] uppercase tracking-wider">
-                Planned CLI
-              </span>
+                Create free workspace
+              </Link>
             </div>
           </div>
 
@@ -141,7 +146,7 @@ export default function HomePage() {
               Visual drift is usually caught late, by eye.
             </h2>
             <p className="text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
-              Unit and E2E tests pass while padding slips by 8px, a heading drops a step, or a hard-coded hex replaces a token.
+              Unit and E2E tests pass while padding slips, a heading drops a step, or a hard-coded hex replaces a design token.
             </p>
           </div>
 
@@ -231,97 +236,33 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Example report preview */}
-      <section aria-labelledby="report-heading" className="border-b border-[var(--border)] bg-[var(--bg)] py-16 sm:py-20">
+      {/* Real report payload schema */}
+      <section aria-labelledby="schema-heading" className="border-b border-[var(--border)] bg-[var(--bg)] py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl space-y-2">
               <p className="font-mono text-xs font-medium uppercase tracking-wider text-[var(--accent-text)]">
-                Example report
+                Report API contract
               </p>
-              <h2 id="report-heading" className="text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-3xl">
-                Score, coverage, and exact fixes in one view.
+              <h2 id="schema-heading" className="text-2xl font-semibold tracking-tight text-[var(--text)] sm:text-3xl">
+                Upload real reports to Firebase Firestore.
               </h2>
               <p className="text-sm text-[var(--text-muted)]">
-                Illustrative sample fixture for <code className="font-mono text-xs text-[var(--text)]">{SAMPLE_REPORT_META.snapshotPath}</code>. Below 70% coverage, reports display &ldquo;incomplete&rdquo; instead of a score.
+                POST this JSON shape to <code className="font-mono text-xs text-[var(--text)]">/api/v1/reports</code> using a project bearer token, or inspect it locally in <code className="font-mono text-xs text-[var(--text)]">/demo</code>.
               </p>
             </div>
             <Link
               href="/demo"
               className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg)] px-3.5 text-sm font-medium text-[var(--text)] hover:bg-[var(--surface)]"
             >
-              Open interactive demo
+              Open report inspector
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-8 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] card-elevated">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--bg)] px-5 py-4">
-              <div className="flex items-center gap-2 font-mono text-xs text-[var(--text-muted)]">
-                <FileJson className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
-                <span>{SAMPLE_REPORT_META.frame}</span>
-                <span>·</span>
-                <span>{SAMPLE_REPORT_META.viewport}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
-                <span className="rounded bg-[var(--accent-soft)] px-2 py-1 font-semibold text-[var(--accent-text)]">
-                  Score {SAMPLE_REPORT_META.score}/100
-                </span>
-                <span className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[var(--text)]">
-                  Coverage {SAMPLE_REPORT_META.coveragePercent}% ({SAMPLE_REPORT_META.matchedNodes}/{SAMPLE_REPORT_META.totalNodes})
-                </span>
-                <span className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 uppercase text-[10px] tracking-wider text-[var(--text-muted)]">
-                  Sample data
-                </span>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
-                <thead className="border-b border-[var(--border)] bg-[var(--surface)] font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                  <tr>
-                    <th scope="col" className="px-5 py-3">Element</th>
-                    <th scope="col" className="px-4 py-3">Property</th>
-                    <th scope="col" className="px-4 py-3">Expected</th>
-                    <th scope="col" className="px-4 py-3">Actual</th>
-                    <th scope="col" className="px-4 py-3">Token</th>
-                    <th scope="col" className="px-5 py-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)] bg-[var(--bg)] font-mono text-xs">
-                  {SAMPLE_MISMATCHES.slice(0, 4).map((item) => (
-                    <tr key={item.id}>
-                      <td className="px-5 py-3 font-medium text-[var(--text)]">{item.nodeName}</td>
-                      <td className="px-4 py-3 text-[var(--text-muted)]">{item.property}</td>
-                      <td className="px-4 py-3 text-[var(--pass)]">{item.expected}</td>
-                      <td className="px-4 py-3 text-[var(--fail)]">{item.actual}</td>
-                      <td className="px-4 py-3 text-[var(--accent-text)]">{item.token ?? "—"}</td>
-                      <td className="px-5 py-3">
-                        <span
-                          className={`inline-flex rounded px-2 py-0.5 text-[11px] font-medium ${
-                            item.severity === "must-fix"
-                              ? "bg-[var(--fail-soft)] text-[var(--fail)]"
-                              : "bg-[var(--warn-soft)] text-[var(--warn)]"
-                          }`}
-                        >
-                          {item.severity === "must-fix" ? "Must fix" : "Warning"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3 font-mono text-[11px] text-[var(--text-muted)]">
-              <span>Weights:</span>
-              {Object.entries(SCORE_WEIGHTS).map(([key, weight]) => (
-                <span key={key}>
-                  {key} {weight}
-                </span>
-              ))}
-            </div>
-          </div>
+          <pre className="mt-6 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 font-mono text-xs text-[var(--text)]">
+            {REPORT_SCHEMA_EXAMPLE}
+          </pre>
         </div>
       </section>
 

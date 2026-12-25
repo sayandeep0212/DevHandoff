@@ -1,55 +1,59 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_MISMATCHES } from "./sample-report";
-import { filterMismatches, formatFixSnippet } from "./demo-filters";
+import {
+  buildCssFix,
+  filterInspectorMismatches,
+  type InspectorMismatch,
+} from "./demo-filters";
 
-describe("filterMismatches", () => {
+const TEST_ITEMS: InspectorMismatch[] = [
+  {
+    node: "header-cta",
+    property: "background-color",
+    expected: "#2563EB",
+    actual: "#1E40AF",
+    token: "brand/600",
+    severity: "MUST_FIX",
+  },
+  {
+    node: "card-wrap",
+    property: "padding",
+    expected: "32px",
+    actual: "24px",
+    severity: "WARNING",
+  },
+];
+
+describe("filterInspectorMismatches", () => {
   it("returns all items when filters are default", () => {
-    const result = filterMismatches(SAMPLE_MISMATCHES, {
-      category: "all",
-      severity: "all",
-      status: "all",
-      query: "",
-    });
-    expect(result).toHaveLength(SAMPLE_MISMATCHES.length);
+    expect(filterInspectorMismatches(TEST_ITEMS, { severity: "all", query: "" })).toHaveLength(2);
   });
 
-  it("filters by category and severity", () => {
-    const result = filterMismatches(SAMPLE_MISMATCHES, {
-      category: "color",
-      severity: "must-fix",
-      status: "all",
-      query: "",
-    });
-    expect(result.length).toBeGreaterThan(0);
-    expect(result.every((i) => i.category === "color" && i.severity === "must-fix")).toBe(true);
-  });
-
-  it("filters by search query across token and property", () => {
-    const result = filterMismatches(SAMPLE_MISMATCHES, {
-      category: "all",
-      severity: "all",
-      status: "all",
-      query: "brand/600",
-    });
+  it("filters by severity", () => {
+    const result = filterInspectorMismatches(TEST_ITEMS, { severity: "MUST_FIX", query: "" });
     expect(result).toHaveLength(1);
-    expect(result[0]?.nodeName).toBe("cta-primary");
+    expect(result[0]?.node).toBe("header-cta");
+  });
+
+  it("filters by query across token and property", () => {
+    const result = filterInspectorMismatches(TEST_ITEMS, { severity: "all", query: "brand/600" });
+    expect(result).toHaveLength(1);
   });
 
   it("returns empty array when no items match", () => {
-    const result = filterMismatches(SAMPLE_MISMATCHES, {
-      category: "all",
-      severity: "all",
-      status: "all",
-      query: "non-existent-node-xyz",
-    });
-    expect(result).toEqual([]);
+    expect(
+      filterInspectorMismatches(TEST_ITEMS, { severity: "all", query: "nonexistent" })
+    ).toEqual([]);
   });
 });
 
-describe("formatFixSnippet", () => {
-  it("returns CSS and Tailwind fix snippets", () => {
-    const item = SAMPLE_MISMATCHES[0]!;
-    expect(formatFixSnippet(item, "css")).toBe(item.cssFix);
-    expect(formatFixSnippet(item, "tailwind")).toBe(item.tailwindFix);
+describe("buildCssFix", () => {
+  it("includes token comment when present", () => {
+    expect(buildCssFix(TEST_ITEMS[0]!)).toBe(
+      "background-color: #2563EB; /* token: brand/600 */"
+    );
+  });
+
+  it("formats cleanly without token", () => {
+    expect(buildCssFix(TEST_ITEMS[1]!)).toBe("padding: 32px;");
   });
 });

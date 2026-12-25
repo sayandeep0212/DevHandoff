@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
-import { getPrisma } from "@/lib/db";
+import { COLLECTIONS, getDb } from "@/lib/firestore-admin";
+import { hashToken } from "@/lib/crypto";
 import { checkWaitlistRateLimit, waitlistSchema } from "@/lib/waitlist";
-
-function jsonError(code: string, message: string, status: number, headers?: HeadersInit) {
-  return NextResponse.json({ error: { code, message } }, { status, headers });
-}
+import { isAlreadyExistsError, jsonError } from "@/lib/http";
 
 function getClientKey(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -16,8 +14,7 @@ function getClientKey(request: Request): string {
 }
 
 export async function POST(request: Request) {
-  const clientKey = getClientKey(request);
-  const rate = checkWaitlistRateLimit(clientKey);
+  const rate = checkWaitlistRateLimit(getClientKey(request));
   if (!rate.allowed) {
     return jsonError(
       "RATE_LIMITED",
@@ -36,43 +33,40 @@ export async function POST(request: Request) {
 
   const parsed = waitlistSchema.safeParse(body);
   if (!parsed.success) {
-    const firstIssue = parsed.error.issues[0];
     return jsonError(
       "VALIDATION_ERROR",
-      firstIssue?.message ?? "Invalid waitlist submission.",
+      parsed.error.issues[0]?.message ?? "Invalid waitlist submission.",
       400
     );
   }
 
-  // Silently accept honeypot hits without writing to the database.
+  // Silently accept honeypot hits without writing to Firestore.
   if (parsed.data.website && parsed.data.website.trim().length > 0) {
     return NextResponse.json({ status: "ok" }, { status: 200 });
   }
 
-  const prisma = getPrisma();
-  if (!prisma) {
+  const db = getDb();
+  if (!db) {
     return jsonError(
       "DB_NOT_CONFIGURED",
-      "Waitlist database is not configured yet. Set DATABASE_URL and run the Prisma migration.",
+      "Firebase Firestore server credentials are not configured yet.",
       503
     );
   }
 
+  const now = new Date().toISOString();
+  const docId = hashToken(parsed.data.email);
+
   try {
-    await prisma.waitlistEntry.create({
-      data: {
-        email: parsed.data.email,
-        role: parsed.data.role ?? null,
-        consentAt: new Date(),
-      },
+    await db.collection(COLLECTIONS.waitlist).doc(docId).create({
+      email: parsed.data.email,
+      role: parsed.data.role ?? null,
+      consentAt: now,
+      createdAt: now,
     });
     return NextResponse.json({ status: "created" }, { status: 201 });
-  } catch (err: unknown) {
-    const code =
-      typeof err === "object" && err !== null && "code" in err
-        ? String((err as { code: unknown }).code)
-        : "";
-    if (code === "P2002") {
+  } catch (err) {
+    if (isAlreadyExistsError(err)) {
       return jsonError(
         "DUPLICATE_EMAIL",
         "This email is already on the waitlist.",

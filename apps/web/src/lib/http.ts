@@ -9,9 +9,10 @@ export function jsonError(
   return NextResponse.json({ error: { code, message } }, { status, headers });
 }
 
-export function getPrismaErrorCode(err: unknown): string {
-  if (typeof err === "object" && err !== null && "code" in err) {
-    return String((err as { code: unknown }).code);
+export function isAlreadyExistsError(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) {
+    return false;
   }
-  return "";
+  const code = "code" in err ? (err as { code: unknown }).code : undefined;
+  return code === 6 || code === "already-exists" || code === "ALREADY_EXISTS";
 }
