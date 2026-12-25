@@ -36,7 +36,7 @@ test("report inspector parses real pasted JSON and filters mismatches", async ({
   });
   await page.getByLabel("Report JSON payload").fill(payload);
   await page.getByRole("button", { name: "Inspect report" }).click();
-  await expect(page.getByText("cta-button")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "cta-button" })).toBeVisible();
   await expect(page.getByText("90/100")).toBeVisible();
 });
 
